@@ -13,6 +13,8 @@ from torch import nn
 from hw12_support import Standardize, accuracy, load_mnist
 from torch.utils.data import DataLoader, TensorDataset
 
+X_train, _, _, _, _, _ = load_mnist()
+mean, std = X_train.mean(), X_train.std()
 
 def build_mlp():
     """A new, untrained MLP as an nn.Sequential.
@@ -21,6 +23,7 @@ def build_mlp():
     Rules: 2 to 4 nn.Linear layers, hidden layers of at most 256 neurons, no convolutions.
     """
     model = nn.Sequential(
+        Standardize(mean, std),
         nn.Flatten(), 
         nn.Linear(784, 256), 
         #nn.BatchNorm1d(256),
@@ -45,6 +48,7 @@ def build_cnn():
     1 to 2 nn.Linear layers (hidden layer of at most 128 neurons); at most 100,000 parameters.
     """
     model = nn.Sequential(
+        Standardize(mean,std),
         nn.Conv2d(1, 32, 3, padding=1), 
         nn.ReLU(),
         nn.MaxPool2d(2),                       
@@ -70,18 +74,17 @@ def train_model(model, X_train, y_train, X_val, y_val, epochs):
     # You choose the loss, optimizer, learning rate, batch size, and any of the training tricks in the lecture slides
     # a lot of this code was taken from the lecture slides
     # mean and std for input 
-    mean, std = X_train.mean(), X_train.std() 
+    #mean, std = X_train.mean(), X_train.std() 
     # use the AdamW optimizer from class
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3,
-                              weight_decay=0.01)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=0.01)
     # use cross entropy for loss function
     loss_fn = nn.CrossEntropyLoss()
     # shuffle the training data
     loader = DataLoader(TensorDataset(X_train, y_train), batch_size=64, shuffle=True)
     # a cosine learning-rate schedule from class
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs * len(loader))
-    # 
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
     best_loss = float("inf")
+    # loop through epochs, from class lecture
     for epoch in range(epochs):
         model.train()                
         for images, labels in loader:
