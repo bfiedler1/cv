@@ -31,19 +31,24 @@ class UntrainedViT(nn.Module):
         # start work here
         # one conv2d layer
         self.embed = nn.Conv2d(1, dim, kernel_size=kernel, stride=kernel)
-        self.cls = nn.Parameter(torch.zeros(1, 1, dim))
+        #self.cls = nn.Parameter(torch.zeros(1, 1, dim))
+        self.cls = nn.Parameter(torch.zeros(1, 3, dim))
         # imput image originally was square 28*28
         #self.pos = nn.Parameter(torch.randn(1, (28 // patch) ** 2 + 1, dim) * 0.02)
         # new 
-        self.pos = nn.Parameter(torch.randn(1, ((28 // 4) * (96 // 8)) + 1, dim) * 0.02)
+        self.pos = nn.Parameter(torch.randn(1, ((28 // 4) * (96 // 8)) + 3, dim) * 0.02)
+        self.dropout = nn.Dropout(0.2)
         self.blocks = nn.Sequential(*[Block(dim, heads) for _ in range(depth)])
-        self.norm, self.head = nn.LayerNorm(dim), nn.Linear(dim, 30)
+        self.norm = nn.LayerNorm(dim)
+        self.head = nn.Linear(dim, 10)
 
     def forward(self, x):
         t = self.embed(x).flatten(2).transpose(1, 2)
         t = torch.cat([self.cls.expand(len(t), -1, -1), t], 1) + self.pos
+        t = self.dropout(t)
         # return score shape of (N, 3, 10)
-        return self.head(self.norm(self.blocks(t))[:, 0]).view(-1, 3, 10)
+        return self.head(self.norm(self.blocks(t))[:, :3])
+    #.view(-1, 3, 10)
 
 
 def build_model():
